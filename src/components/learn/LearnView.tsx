@@ -10,7 +10,9 @@ import {
   List,
   Sparkles,
   HelpCircle,
-  Play
+  Play,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Repertoire, EngineSettings } from '../../types';
@@ -22,6 +24,7 @@ import { engineService, EngineEvaluation } from '../../utils/stockfishService';
 import { sound } from '../../utils/sound';
 import { updateLineStatus } from '../../utils/storage';
 import { getRepertoireMascot } from '../../utils/mascot';
+import { ttsService } from '../../utils/ttsService';
 
 interface LearnViewProps {
   repertoire: Repertoire;
@@ -56,6 +59,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
   const [wrongSquare, setWrongSquare] = useState<string | null>(null);
   const [showHintPulse, setShowHintPulse] = useState<boolean>(false);
   const [lineFinished, setLineFinished] = useState<boolean>(false);
+  const [isTtsEnabled, setIsTtsEnabled] = useState<boolean>(() => ttsService.isEnabled());
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(() => ttsService.isSpeaking());
+
+  // Subscribe to TTS changes
+  useEffect(() => {
+    const unsubEnabled = ttsService.onEnabledChange(setIsTtsEnabled);
+    const unsubSpeaking = ttsService.onSpeakingChange(setIsSpeaking);
+    return () => {
+      unsubEnabled();
+      unsubSpeaking();
+      ttsService.stop();
+    };
+  }, []);
 
   const currentLine = repertoire.lines[lineIndex] || repertoire.lines[0];
   const moves = currentLine?.moves || [];
@@ -269,6 +285,38 @@ export const LearnView: React.FC<LearnViewProps> = ({
     return null;
   }, [moveIndex, moves]);
 
+  // Computed commentary or instruction for the current step to speak
+  const commentaryToSpeak = useMemo(() => {
+    if (lineFinished) {
+      return `Line Complete! You have successfully learned ${currentLine.name}.`;
+    }
+    if (currentComment) {
+      return currentComment;
+    }
+    if (isPlayerTurn && nextExpectedMove) {
+      return `Play ${nextExpectedMove.san} on the board to proceed with the line.`;
+    }
+    return 'Follow the line and observe the move carefully.';
+  }, [lineFinished, currentLine.name, currentComment, isPlayerTurn, nextExpectedMove]);
+
+  // Trigger TTS voice narration whenever move changes or line status changes
+  useEffect(() => {
+    if (!isTtsEnabled) {
+      ttsService.stop();
+      return;
+    }
+
+    // Delay slightly (150ms) to let move/capture sound effect complete cleanly
+    const timer = setTimeout(() => {
+      ttsService.speak(commentaryToSpeak);
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      ttsService.stop();
+    };
+  }, [moveIndex, lineIndex, lineFinished, commentaryToSpeak, isTtsEnabled]);
+
   return (
     <div className="h-screen max-h-screen w-screen overflow-hidden bg-[#0d111a] text-slate-100 flex items-center justify-center p-3 sm:p-4 lg:p-6 select-none">
       {/* Main Container: Board on Left + Single Unified Card on Right */}
@@ -347,8 +395,19 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </div>
             </div>
 
-            {/* Right: Actions (Flip, All Lines, Exit) */}
+            {/* Right: Actions (Voice Narration, Flip, All Lines, Exit) */}
             <div className="flex items-center space-x-1.5 flex-shrink-0">
+              <button
+                onClick={() => ttsService.toggleEnabled()}
+                title={isTtsEnabled ? 'Disable Voice Narration' : 'Enable Voice Narration'}
+                className={`p-2 rounded-lg transition border ${
+                  isTtsEnabled
+                    ? 'text-[#e5a93c] bg-[#e5a93c]/15 border-[#e5a93c]/30 hover:bg-[#e5a93c]/25'
+                    : 'text-slate-400 hover:text-white hover:bg-[#202739] border-transparent hover:border-[#2d374e]'
+                }`}
+              >
+                {isTtsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
               <button
                 onClick={() => setIsFlippedManual(!isFlippedManual)}
                 title="Flip Board (White / Black)"
@@ -404,12 +463,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </div>
 
               {/* Speech Bubble (White background, rounded card, bold readable text) */}
-              <div className="relative flex-1 bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90">
+              <div className="relative flex-1 bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col justify-between overflow-hidden">
                 {/* Triangular speech bubble tail pointing left to the connector dot */}
-                <div className="absolute top-4 -left-2 w-3.5 h-3.5 bg-white transform rotate-45 border-l border-b border-slate-200/90 pointer-events-none" />
+                <div className="absolute top-4 -left-2 w-3.5 h-3.5 bg-white transform rotate-45 border-l border-b border-slate-200/90 pointer-events-none z-10" />
 
                 {/* Inner scrollable text container with bold, comfortable sizing */}
-                <div className="p-4 sm:p-5 max-h-[380px] xl:max-h-[440px] overflow-y-auto">
+                <div className="p-4 sm:p-5 max-h-[340px] xl:max-h-[400px] overflow-y-auto">
                   {currentComment ? (
                     <p className="text-[15.5px] sm:text-[16px] font-semibold text-slate-900 leading-[1.65] font-sans whitespace-pre-line tracking-[-0.01em] selection:bg-amber-100">
                       {currentComment}
@@ -427,6 +486,78 @@ export const LearnView: React.FC<LearnViewProps> = ({
                       )}
                     </div>
                   )}
+                </div>
+
+                {/* Audio Voice Control Bar at the bottom of the speech bubble */}
+                <div className="px-4 py-2 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <div className="flex items-center space-x-2">
+                    {isSpeaking ? (
+                      <div className="flex items-center space-x-1.5 text-amber-700 font-semibold text-[11.5px]">
+                        <span className="flex space-x-0.5 items-end h-3.5 py-0.5">
+                          <span className="w-1 h-2.5 bg-amber-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                          <span className="w-1 h-3.5 bg-amber-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                          <span className="w-1 h-2 bg-amber-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                        </span>
+                        <span>Speaking...</span>
+                      </div>
+                    ) : isTtsEnabled ? (
+                      <div className="flex items-center space-x-1.5 text-slate-400 font-medium text-[11px]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span>Voice narration on</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center space-x-1.5 text-slate-400 font-medium text-[11px]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                        <span>Voice muted</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center space-x-1.5">
+                    {isTtsEnabled ? (
+                      <>
+                        <button
+                          onClick={() => {
+                            if (isSpeaking) {
+                              ttsService.stop();
+                            } else {
+                              ttsService.speak(commentaryToSpeak);
+                            }
+                          }}
+                          title={isSpeaking ? 'Stop speaking' : 'Replay voice narration'}
+                          className="flex items-center space-x-1 px-2.5 py-1 rounded-lg font-semibold text-[11px] text-slate-700 hover:text-slate-950 bg-white border border-slate-200 hover:border-slate-300 shadow-2xs hover:bg-slate-50 transition"
+                        >
+                          {isSpeaking ? (
+                            <span>Stop</span>
+                          ) : (
+                            <>
+                              <Volume2 className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Listen</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => ttsService.setEnabled(false)}
+                          title="Mute voice narration"
+                          className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60 transition"
+                        >
+                          <VolumeX className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          ttsService.setEnabled(true);
+                          ttsService.speak(commentaryToSpeak);
+                        }}
+                        title="Enable voice narration"
+                        className="flex items-center space-x-1 px-2.5 py-1 rounded-lg font-semibold text-[11px] text-amber-800 bg-amber-50 border border-amber-200 shadow-2xs hover:bg-amber-100 transition"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Enable Voice</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
