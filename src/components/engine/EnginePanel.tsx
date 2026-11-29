@@ -47,7 +47,7 @@ export const EnginePanel: React.FC<EnginePanelProps> = ({
           {/* Current Evaluation Score */}
           {enabled ? (
             <div className="flex items-center space-x-2">
-              <span className="font-mono font-bold text-lg text-white">
+              <span className="font-mono font-bold text-lg text-white min-w-[44px]">
                 {evaluation.evalScore}
               </span>
               <span className="text-xs font-semibold text-slate-300">
@@ -59,6 +59,9 @@ export const EnginePanel: React.FC<EnginePanelProps> = ({
               <span className="text-xs text-slate-400 font-mono">
                 d{evaluation.depth}
               </span>
+              {evaluation.isThinking && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#e5a93c] animate-pulse flex-shrink-0" title="Analyzing..." />
+              )}
               {onExtendDepth && (
                 <button
                   onClick={onExtendDepth}

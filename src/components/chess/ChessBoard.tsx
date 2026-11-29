@@ -566,6 +566,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   // Eval bar height percentage (standard sigmoid curve)
   const whiteAdvantagePercent = useMemo(() => {
     const cp = centipawns;
+    if (cp >= 9000) return 98;
+    if (cp <= -9000) return 2;
     const winChance = 2 / (1 + Math.exp(-0.00368208 * cp)) - 1;
     let percent = 50 + winChance * 50;
     percent = Math.max(3, Math.min(97, percent));
@@ -573,6 +575,17 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   }, [centipawns]);
 
   const barTopFillPercent = isFlipped ? whiteAdvantagePercent : 100 - whiteAdvantagePercent;
+  const isWhiteLeading = whiteAdvantagePercent >= 50;
+
+  // Format eval number to 1 decimal point (e.g. "0.0", "0.3", "1.5", "M2")
+  const evalBarText = useMemo(() => {
+    if (evalScore && (evalScore.includes('M') || evalScore.includes('#'))) {
+      const m = evalScore.match(/\d+/);
+      return m ? `M${m[0]}` : evalScore;
+    }
+    const absPawns = Math.abs(centipawns / 100);
+    return absPawns.toFixed(1);
+  }, [evalScore, centipawns]);
 
   return (
     <div className={`flex flex-col items-center justify-center select-none h-full max-h-full ${className}`}>
@@ -595,33 +608,46 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         className="flex items-stretch justify-center flex-1 min-h-0 max-h-full max-w-full relative"
       >
         {/* Eval Bar on the left */}
-      <div
-        className={`transition-all duration-300 ease-in-out overflow-hidden flex flex-col items-center rounded-l-md mr-1.5 shadow-md relative h-full ${
-          showEvalBar ? 'w-6 sm:w-7 opacity-100' : 'w-0 opacity-0 pointer-events-none'
-        }`}
-      >
-        {/* Top portion (Black if straight, White if flipped) */}
         <div
-          className="w-full transition-all duration-300 bg-[#2b2b2b] relative flex items-start justify-center pt-1"
-          style={{ height: `${barTopFillPercent}%` }}
+          className={`transition-all duration-300 ease-in-out overflow-hidden flex flex-col items-center rounded-sm mr-2 shadow-md relative h-full select-none border border-[#263043]/90 ${
+            showEvalBar ? 'w-6 sm:w-7 opacity-100' : 'w-0 opacity-0 pointer-events-none mr-0 border-0'
+          }`}
         >
-          {barTopFillPercent > 65 && (
-            <span className="text-[10px] font-bold text-white tracking-tighter">
-              {evalScore}
-            </span>
-          )}
+          {/* Top portion (Black if straight, White if flipped) */}
+          <div
+            className={`w-full transition-[height] duration-500 ease-out relative flex items-start justify-center pt-1.5 ${
+              isFlipped ? 'bg-[#f8fafc]' : 'bg-[#1c212d]'
+            }`}
+            style={{ height: `${barTopFillPercent}%` }}
+          >
+            {((!isFlipped && !isWhiteLeading) || (isFlipped && isWhiteLeading)) && (
+              <span
+                className={`text-[10px] sm:text-[11px] font-bold font-mono tracking-tight leading-none ${
+                  isFlipped ? 'text-slate-900' : 'text-slate-100'
+                }`}
+              >
+                {evalBarText}
+              </span>
+            )}
+          </div>
+
+          {/* Bottom portion (White if straight, Black if flipped) */}
+          <div
+            className={`w-full transition-colors duration-500 relative flex items-end justify-center pb-1.5 flex-1 ${
+              isFlipped ? 'bg-[#1c212d]' : 'bg-[#f8fafc]'
+            }`}
+          >
+            {((!isFlipped && isWhiteLeading) || (isFlipped && !isWhiteLeading)) && (
+              <span
+                className={`text-[10px] sm:text-[11px] font-bold font-mono tracking-tight leading-none ${
+                  isFlipped ? 'text-slate-100' : 'text-slate-900'
+                }`}
+              >
+                {evalBarText}
+              </span>
+            )}
+          </div>
         </div>
-        {/* Bottom portion (White if straight, Black if flipped) */}
-        <div
-          className="w-full transition-all duration-300 bg-[#ffffff] relative flex items-end justify-center pb-1 flex-1"
-        >
-          {barTopFillPercent <= 65 && (
-            <span className="text-[10px] font-bold text-slate-900 tracking-tighter">
-              {evalScore}
-            </span>
-          )}
-        </div>
-      </div>
 
       {/* Chessboard container - naturally square and fills parent height */}
       <div
