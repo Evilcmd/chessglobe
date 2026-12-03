@@ -376,8 +376,36 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     }
   }, [fen, lastMove, draggedSquare, selectedSquare, boardState]);
 
-  // Handle square click
+  const [isPointerTracking, setIsPointerTracking] = useState<boolean>(false);
+  const pointerStateRef = useRef<{
+    downSq: string;
+    startX: number;
+    startY: number;
+    hasMoved: boolean;
+    prevSelected: string | null;
+    pendingClickMoveFrom: string | null;
+  } | null>(null);
+  const ignoreNextClickRef = useRef<boolean>(false);
+  const clickResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTouchTimeRef = useRef<number>(0);
+
+  const scheduleClickReset = () => {
+    if (clickResetTimerRef.current) {
+      clearTimeout(clickResetTimerRef.current);
+    }
+    ignoreNextClickRef.current = true;
+    clickResetTimerRef.current = setTimeout(() => {
+      ignoreNextClickRef.current = false;
+      clickResetTimerRef.current = null;
+    }, 50);
+  };
+
+  // Handle square click (fallback for synthetic/keyboard clicks not handled by pointer events)
   const handleSquareClick = (sq: string) => {
+    if (ignoreNextClickRef.current) {
+      ignoreNextClickRef.current = false;
+      return;
+    }
     if (!interactive) return;
 
     if (selectedSquare) {
@@ -421,119 +449,165 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     setSelectedSquare(null);
   };
 
-  // Drag and drop handlers - allow picking up and dragging pieces anytime!
-  const handleMouseDown = (e: React.MouseEvent, sq: string) => {
+  // Shared pointer start for mouse and touch
+  const startPointerInteraction = (sq: string, clientX: number, clientY: number) => {
+    if (clickResetTimerRef.current) {
+      clearTimeout(clickResetTimerRef.current);
+      clickResetTimerRef.current = null;
+    }
+    ignoreNextClickRef.current = false;
     if (!interactive) return;
+
+    // Check if clicking/tapping on a legal move destination (including captures on opponent pieces!)
+    if (selectedSquare && selectedSquare !== sq) {
+      const selectedPiece = boardState[selectedSquare];
+      const isPlayerTurn = selectedPiece && selectedPiece.color === chess.turn();
+      const isLegalTarget = isPlayerTurn && legalMoves.some(m => m.to === sq);
+
+      if (isLegalTarget) {
+        pointerStateRef.current = {
+          downSq: sq,
+          startX: clientX,
+          startY: clientY,
+          hasMoved: false,
+          prevSelected: selectedSquare,
+          pendingClickMoveFrom: selectedSquare,
+        };
+        setIsPointerTracking(true);
+        return;
+      }
+    }
+
     const piece = boardState[sq];
     if (!piece) return;
 
+    pointerStateRef.current = {
+      downSq: sq,
+      startX: clientX,
+      startY: clientY,
+      hasMoved: false,
+      prevSelected: selectedSquare,
+      pendingClickMoveFrom: null,
+    };
+    setIsPointerTracking(true);
     setDraggedSquare(sq);
     setSelectedSquare(sq);
-    setDragPos({ x: e.clientX, y: e.clientY });
+    setDragPos({ x: clientX, y: clientY });
+  };
+
+  // Drag and drop handlers - allow picking up and dragging pieces anytime!
+  const handleMouseDown = (e: React.MouseEvent, sq: string) => {
+    if (e.button !== 0) return;
+    if (Date.now() - lastTouchTimeRef.current < 500) return;
+    startPointerInteraction(sq, e.clientX, e.clientY);
   };
 
   const handleTouchStart = (e: React.TouchEvent, sq: string) => {
-    if (!interactive) return;
-    const piece = boardState[sq];
-    if (!piece) return;
-
+    lastTouchTimeRef.current = Date.now();
     const touch = e.touches[0];
-    setDraggedSquare(sq);
-    setSelectedSquare(sq);
-    setDragPos({ x: touch.clientX, y: touch.clientY });
+    if (!touch) return;
+    startPointerInteraction(sq, touch.clientX, touch.clientY);
   };
 
   useEffect(() => {
-    if (!draggedSquare) return;
+    if (!isPointerTracking && !draggedSquare) return;
+
+    const getSquareFromPoint = (clientX: number, clientY: number): string | null => {
+      if (!boardRef.current) return null;
+      const rect = boardRef.current.getBoundingClientRect();
+      if (
+        clientX < rect.left ||
+        clientX > rect.right ||
+        clientY < rect.top ||
+        clientY > rect.bottom
+      ) {
+        return null;
+      }
+      const squareSize = rect.width / 8;
+      const colIdx = Math.floor((clientX - rect.left) / squareSize);
+      const rowIdx = Math.floor((clientY - rect.top) / squareSize);
+      if (colIdx < 0 || colIdx >= 8 || rowIdx < 0 || rowIdx >= 8) return null;
+      return `${displayFiles[colIdx]}${displayRanks[rowIdx]}`;
+    };
+
+    const handlePointerMove = (clientX: number, clientY: number) => {
+      const pState = pointerStateRef.current;
+      if (pState) {
+        const dist = Math.hypot(clientX - pState.startX, clientY - pState.startY);
+        if (dist >= 6 && !pState.hasMoved) {
+          pState.hasMoved = true;
+          // If user started on a capture target but drags >= 6px away, switch to dragging that piece
+          if (pState.pendingClickMoveFrom) {
+            const piece = boardState[pState.downSq];
+            if (piece) {
+              pState.pendingClickMoveFrom = null;
+              setDraggedSquare(pState.downSq);
+              setSelectedSquare(pState.downSq);
+            }
+          }
+        }
+      }
+      setDragPos({ x: clientX, y: clientY });
+    };
+
+    const handlePointerEnd = (clientX: number, clientY: number) => {
+      const pState = pointerStateRef.current;
+      const targetSq = getSquareFromPoint(clientX, clientY);
+
+      if (pState?.pendingClickMoveFrom) {
+        const fromSq = pState.pendingClickMoveFrom;
+        if ((!pState.hasMoved || targetSq === pState.downSq) && onMove) {
+          setSelectedSquare(null);
+          onMove(fromSq, pState.downSq);
+          scheduleClickReset();
+        }
+      } else if (draggedSquare) {
+        if (targetSq && targetSq !== draggedSquare) {
+          const piece = boardState[draggedSquare];
+          const isPlayerTurn = piece && piece.color === chess.turn();
+
+          // Only submit move if it's this piece's turn
+          if (onMove && isPlayerTurn) {
+            const isLegal = legalMoves.some(m => m.to === targetSq);
+            if (isLegal) {
+              onMove(draggedSquare, targetSq);
+              setSelectedSquare(null);
+            }
+          }
+          scheduleClickReset();
+        } else if (pState && !pState.hasMoved && targetSq === pState.downSq) {
+          // Clicked/tapped on a piece without dragging: toggle off if it was already selected
+          if (pState.prevSelected === pState.downSq) {
+            setSelectedSquare(null);
+          }
+          scheduleClickReset();
+        }
+      }
+
+      pointerStateRef.current = null;
+      setIsPointerTracking(false);
+      setDraggedSquare(null);
+      setDragPos(null);
+    };
 
     const handleMouseMove = (e: MouseEvent) => {
-      setDragPos({ x: e.clientX, y: e.clientY });
+      handlePointerMove(e.clientX, e.clientY);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
       const touch = e.touches[0];
-      setDragPos({ x: touch.clientX, y: touch.clientY });
+      if (touch) handlePointerMove(touch.clientX, touch.clientY);
     };
 
     const handleMouseUp = (e: MouseEvent) => {
-      if (!draggedSquare || !boardRef.current) {
-        setDraggedSquare(null);
-        setDragPos(null);
-        return;
-      }
-
-      const rect = boardRef.current.getBoundingClientRect();
-      const clientX = e.clientX;
-      const clientY = e.clientY;
-
-      if (
-        clientX >= rect.left &&
-        clientX <= rect.right &&
-        clientY >= rect.top &&
-        clientY <= rect.bottom
-      ) {
-        const squareSize = rect.width / 8;
-        const colIdx = Math.floor((clientX - rect.left) / squareSize);
-        const rowIdx = Math.floor((clientY - rect.top) / squareSize);
-
-        if (colIdx >= 0 && colIdx < 8 && rowIdx >= 0 && rowIdx < 8) {
-          const targetSq = `${displayFiles[colIdx]}${displayRanks[rowIdx]}`;
-          const piece = boardState[draggedSquare];
-          const isPlayerTurn = piece && piece.color === chess.turn();
-
-          // Only submit move if it's this piece's turn
-          if (targetSq !== draggedSquare && onMove && isPlayerTurn) {
-            const isLegal = legalMoves.some(m => m.to === targetSq);
-            if (isLegal) {
-              onMove(draggedSquare, targetSq);
-              setSelectedSquare(null);
-            }
-          }
-        }
-      }
-
-      setDraggedSquare(null);
-      setDragPos(null);
+      if (Date.now() - lastTouchTimeRef.current < 500) return;
+      handlePointerEnd(e.clientX, e.clientY);
     };
 
     const handleTouchEnd = (e: TouchEvent) => {
-      if (!draggedSquare || !boardRef.current) {
-        setDraggedSquare(null);
-        setDragPos(null);
-        return;
-      }
-
+      lastTouchTimeRef.current = Date.now();
       const touch = e.changedTouches[0];
-      const rect = boardRef.current.getBoundingClientRect();
-
-      if (
-        touch.clientX >= rect.left &&
-        touch.clientX <= rect.right &&
-        touch.clientY >= rect.top &&
-        touch.clientY <= rect.bottom
-      ) {
-        const squareSize = rect.width / 8;
-        const colIdx = Math.floor((touch.clientX - rect.left) / squareSize);
-        const rowIdx = Math.floor((touch.clientY - rect.top) / squareSize);
-
-        if (colIdx >= 0 && colIdx < 8 && rowIdx >= 0 && rowIdx < 8) {
-          const targetSq = `${displayFiles[colIdx]}${displayRanks[rowIdx]}`;
-          const piece = boardState[draggedSquare];
-          const isPlayerTurn = piece && piece.color === chess.turn();
-
-          // Only submit move if it's this piece's turn
-          if (targetSq !== draggedSquare && onMove && isPlayerTurn) {
-            const isLegal = legalMoves.some(m => m.to === targetSq);
-            if (isLegal) {
-              onMove(draggedSquare, targetSq);
-              setSelectedSquare(null);
-            }
-          }
-        }
-      }
-
-      setDraggedSquare(null);
-      setDragPos(null);
+      if (touch) handlePointerEnd(touch.clientX, touch.clientY);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -547,7 +621,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchend', handleTouchEnd);
     };
-  }, [draggedSquare, displayFiles, displayRanks, legalMoves, onMove, boardState, chess]);
+  }, [isPointerTracking, draggedSquare, displayFiles, displayRanks, legalMoves, onMove, boardState, chess]);
 
   // Convert chess square (e.g. 'e4') to 0-7 SVG coordinate percentages (0 to 100)
   const getSquareCenter = (sq: string): { x: number; y: number } | null => {
