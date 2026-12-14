@@ -188,9 +188,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [draggedSquare, setDraggedSquare] = useState<string | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const boardContainerRef = useRef<HTMLDivElement>(null);
   const [boardContainerWidth, setBoardContainerWidth] = useState<number | null>(null);
+  const [desktopBoardSize, setDesktopBoardSize] = useState<number | null>(null);
 
   // Parse position with chess.js
   const chess = useMemo(() => {
@@ -216,6 +218,37 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     observer.observe(boardContainerRef.current);
     return () => observer.disconnect();
   }, []);
+
+  // On desktop (>= 1024px), size the square board cleanly to fit both width and height constraints
+  useEffect(() => {
+    const updateDesktopSize = () => {
+      if (typeof window === 'undefined' || window.innerWidth < 1024 || !rootRef.current) {
+        setDesktopBoardSize(null);
+        return;
+      }
+      const rect = rootRef.current.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const evalWidth = showEvalBar ? 36 : 0; // w-7 (28px) + mr-2 (8px)
+      const barsHeight = showCapturedPieces ? 76 : 0; // (h-8 32px + 6px margin) * 2
+      const maxSize = Math.floor(Math.min(rect.width - evalWidth, rect.height - barsHeight));
+      if (maxSize > 0) {
+        setDesktopBoardSize(maxSize);
+      }
+    };
+
+    updateDesktopSize();
+
+    const observer = new ResizeObserver(updateDesktopSize);
+    if (rootRef.current) {
+      observer.observe(rootRef.current);
+    }
+    window.addEventListener('resize', updateDesktopSize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateDesktopSize);
+    };
+  }, [showEvalBar, showCapturedPieces]);
 
   const capturedState = useMemo(() => calculateCapturedPieces(fen), [fen]);
 
@@ -662,7 +695,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   }, [evalScore, centipawns]);
 
   return (
-    <div className={`flex flex-col items-center justify-center select-none h-full max-h-full ${className}`}>
+    <div
+      ref={rootRef}
+      className={`flex flex-col items-center justify-center select-none w-full lg:h-full lg:max-h-full ${className}`}
+    >
       {/* Top Player & Captured Pieces Bar */}
       {showCapturedPieces && (
         <CapturedPiecesBar
@@ -679,11 +715,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       {/* Middle Row: Eval Bar + Chessboard Container */}
       <div
         ref={boardContainerRef}
-        className="flex items-stretch justify-center flex-1 min-h-0 max-h-full max-w-full relative"
+        className="flex items-stretch justify-center w-full lg:w-auto max-w-full relative"
       >
         {/* Eval Bar on the left */}
         <div
-          className={`transition-all duration-300 ease-in-out overflow-hidden flex flex-col items-center rounded-sm mr-2 shadow-md relative h-full select-none border border-[#263043]/90 ${
+          className={`transition-all duration-300 ease-in-out overflow-hidden flex flex-col items-center rounded-sm mr-2 shadow-md relative self-stretch flex-shrink-0 select-none border border-[#263043]/90 ${
             showEvalBar ? 'w-6 sm:w-7 opacity-100' : 'w-0 opacity-0 pointer-events-none mr-0 border-0'
           }`}
         >
@@ -723,10 +759,15 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           </div>
         </div>
 
-      {/* Chessboard container - naturally square and fills parent height */}
+      {/* Chessboard container - naturally square and fits both mobile and desktop */}
       <div
         ref={boardRef}
-        className="relative rounded-md overflow-hidden shadow-2xl border border-[#2b3347] bg-[#b58863] h-full aspect-square max-h-full max-w-full"
+        style={
+          desktopBoardSize
+            ? { width: `${desktopBoardSize}px`, height: `${desktopBoardSize}px` }
+            : undefined
+        }
+        className="relative rounded-md overflow-hidden shadow-2xl border border-[#2b3347] bg-[#b58863] flex-1 min-w-0 lg:flex-none aspect-square max-h-full max-w-full touch-none"
       >
         {/* 8x8 Board Grid */}
         <div className="grid grid-cols-8 grid-rows-8 w-full h-full">

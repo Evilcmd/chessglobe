@@ -331,12 +331,12 @@ export const LearnView: React.FC<LearnViewProps> = ({
   }, [moveIndex, lineIndex, lineFinished, commentaryToSpeak, isTtsEnabled]);
 
   return (
-    <div className="h-screen max-h-screen w-screen overflow-hidden bg-[#0d111a] text-slate-100 flex items-center justify-center p-3 sm:p-4 lg:p-6 select-none">
+    <div className="min-h-[100dvh] lg:h-screen lg:max-h-screen w-full overflow-x-hidden overflow-y-auto lg:overflow-hidden bg-[#0d111a] text-slate-100 flex flex-col lg:flex-row items-center justify-start lg:justify-center p-2.5 sm:p-4 lg:p-6 select-none">
       {/* Main Container: Board on Left + Single Unified Card on Right */}
-      <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-4 lg:gap-6 w-full max-w-[1550px] h-full max-h-full">
+      <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-start lg:justify-center gap-3 sm:gap-4 lg:gap-6 w-full max-w-[1550px] lg:h-full lg:max-h-full">
         {/* Left Column: Full-Height Chessboard */}
-        <div className="h-full flex-1 min-w-0 max-h-full flex items-center justify-center relative">
-          <div className="relative h-full max-h-full flex items-center justify-center">
+        <div className="w-full max-w-[min(100%,540px,calc(100dvh-120px))] lg:max-w-none lg:flex-1 lg:min-w-0 lg:h-full lg:max-h-full flex items-center justify-center relative flex-shrink-0">
+          <div className="relative w-full lg:h-full lg:max-h-full flex items-center justify-center">
             <ChessBoard
               fen={currentFen}
               orientation={isFlippedManual ? 'black' : 'white'}
@@ -348,7 +348,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               showEvalBar={isEngineOn}
               evalScore={engineEval.evalScore}
               centipawns={engineEval.centipawns}
-              className="h-full max-h-full"
+              className="w-full lg:h-full lg:max-h-full"
             />
 
             {/* Line Finished Overlay Banner */}
@@ -392,7 +392,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
         </div>
 
         {/* Right Column: Unified Card (Top Header, Progress, Middle Speech Bubble, Bottom Engine & Controls) */}
-        <div className="w-full lg:w-[440px] xl:w-[480px] h-full max-h-full flex flex-col justify-between bg-[#161c28] border border-[#263043] rounded-2xl shadow-2xl p-5 overflow-hidden flex-shrink-0">
+        <div className="w-full max-w-[540px] lg:max-w-none lg:w-[440px] xl:w-[480px] lg:h-full lg:max-h-full flex flex-col justify-between bg-[#161c28] border border-[#263043] rounded-2xl shadow-2xl p-3.5 sm:p-5 overflow-hidden flex-shrink-0">
           {/* 1. Card Top Header (matches Image 3) */}
           <div className="flex items-center justify-between pb-3 border-b border-[#242c3f]">
             {/* Left: Mode Badge & Title */}
@@ -402,7 +402,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-white leading-tight">Learn</div>
-                <div className="text-xs text-slate-400 font-medium truncate max-w-[210px]">
+                <div className="text-xs text-slate-400 font-medium truncate max-w-[140px] sm:max-w-[210px]">
                   {currentLine.name}
                 </div>
               </div>
@@ -462,7 +462,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
           <div className="flex-1 min-h-0 py-3 flex flex-col justify-center">
             <div className="flex items-start space-x-2 sm:space-x-2.5 w-full">
               {/* Mascot Bird Avatar (matches Image 3: standalone mascot standing beside bubble) */}
-              <div className="w-12 h-12 sm:w-14 sm:h-14 flex-shrink-0 flex items-center justify-center filter drop-shadow-lg mt-0.5">
+              <div className="w-10 h-10 sm:w-14 sm:h-14 flex-shrink-0 flex items-center justify-center filter drop-shadow-lg mt-0.5">
                 <img
                   src={getRepertoireMascot(repertoire)}
                   alt="ChessGlobe Mascot"
@@ -471,17 +471,17 @@ export const LearnView: React.FC<LearnViewProps> = ({
               </div>
 
               {/* Connector Dot between Mascot and Bubble (matches Image 3) */}
-              <div className="flex items-center self-start mt-5 flex-shrink-0">
+              <div className="flex items-center self-start mt-4 sm:mt-5 flex-shrink-0">
                 <div className="w-2.5 h-2.5 rounded-full bg-[#4a5878] border border-[#6b7d9e]" />
               </div>
 
               {/* Speech Bubble (White background, rounded card, bold readable text) */}
-              <div className="relative flex-1 bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col justify-between overflow-hidden">
+              <div className="relative flex-1 min-w-0 bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col justify-between overflow-hidden">
                 {/* Triangular speech bubble tail pointing left to the connector dot */}
                 <div className="absolute top-4 -left-2 w-3.5 h-3.5 bg-white transform rotate-45 border-l border-b border-slate-200/90 pointer-events-none z-10" />
 
                 {/* Inner scrollable text container with bold, comfortable sizing */}
-                <div className="p-4 sm:p-5 max-h-[340px] xl:max-h-[400px] overflow-y-auto">
+                <div className="p-3.5 sm:p-5 max-h-[240px] sm:max-h-[340px] xl:max-h-[400px] overflow-y-auto">
                   {currentComment ? (
                     <p className="text-[15.5px] sm:text-[16px] font-semibold text-slate-900 leading-[1.65] font-sans whitespace-pre-line tracking-[-0.01em] selection:bg-amber-100">
                       {currentComment}
@@ -504,7 +504,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                 {/* Audio Voice Control Bar at the bottom of the speech bubble */}
                 <div className="px-3 sm:px-4 py-2 bg-slate-50/95 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
                   {/* Left: Status / Voice Selector */}
-                  <div className="flex items-center space-x-2 min-w-0">
+                  <div className="flex items-center space-x-2 flex-1 min-w-0">
                     {isPaused ? (
                       <div className="flex items-center space-x-1.5 text-amber-600 font-semibold text-[11.5px]">
                         <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
@@ -520,7 +520,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                         <span>Speaking...</span>
                       </div>
                     ) : isTtsEnabled ? (
-                      <div className="flex items-center space-x-2 min-w-0">
+                      <div className="flex items-center space-x-2 w-full min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
                         {availableVoices.length > 1 ? (
                           <select
@@ -529,7 +529,7 @@ export const LearnView: React.FC<LearnViewProps> = ({
                               ttsService.setSelectedVoiceURI(e.target.value);
                               setSelectedVoiceURI(e.target.value);
                             }}
-                            className="text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md px-1.5 py-0.5 focus:outline-hidden focus:ring-1 focus:ring-amber-400 truncate max-w-[140px] sm:max-w-[190px] cursor-pointer shadow-2xs"
+                            className="w-full min-w-0 max-w-[140px] sm:max-w-[190px] text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-md px-1.5 py-0.5 focus:outline-hidden focus:ring-1 focus:ring-amber-400 truncate cursor-pointer shadow-2xs"
                             title="Choose Natural Voice"
                           >
                             {availableVoices.map((v) => (

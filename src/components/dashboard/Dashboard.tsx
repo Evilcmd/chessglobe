@@ -54,26 +54,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
   return (
     <div className="min-h-screen bg-[#131722] text-slate-100 flex flex-col">
       {/* Top Header (matches Image 1) */}
-      <header className="flex items-center justify-between px-8 py-5 border-b border-[#242b3c] bg-[#181d2a]">
-        <div className="flex items-center space-x-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-4 sm:py-5 border-b border-[#242b3c] bg-[#181d2a]">
+        <div className="flex items-center space-x-3">
           {/* Mascot Icon */}
-          <div className="w-10 h-10 rounded-full bg-[#1e2434] p-1 flex items-center justify-center border border-[#2d374e] shadow-md">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#1e2434] p-1 flex items-center justify-center border border-[#2d374e] shadow-md flex-shrink-0">
             <img src="/mascot.svg" alt="Mascot" className="w-full h-full object-contain" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
             My Repertoire
           </h1>
         </div>
 
         {/* Right tools: Restore Defaults & New repertoire button */}
-        <div className="flex items-center space-x-3.5">
+        <div className="flex items-center space-x-2 sm:space-x-3.5">
           <button
             onClick={() => setShowRestoreModal(true)}
             title={missingDefaults.length > 0 ? `Restore ${missingDefaults.length} Missing Default Opening${missingDefaults.length > 1 ? 's' : ''}` : "Default Openings Status"}
-            className="flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white bg-[#202737] hover:bg-[#283247] px-3 py-2 rounded-xl border border-[#2e374d] transition"
+            className="flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white bg-[#202737] hover:bg-[#283247] px-2.5 sm:px-3 py-2 rounded-xl border border-[#2e374d] transition"
           >
             <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-            <span>Restore Defaults</span>
+            <span className="hidden sm:inline">Restore Defaults</span>
+            <span className="sm:hidden">Defaults</span>
             {missingDefaults.length > 0 && (
               <span className="ml-1 px-1.5 py-0.5 bg-[#e5a93c]/20 text-[#e5a93c] text-[10px] font-bold rounded-md border border-[#e5a93c]/30">
                 +{missingDefaults.length}
@@ -83,7 +84,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <button
             onClick={onOpenNewModal}
-            className="flex items-center space-x-2 px-4 py-2 bg-[#202737] hover:bg-[#2b354c] border border-[#2e384e] hover:border-[#e5a93c] text-white font-semibold text-xs rounded-xl shadow-md transition"
+            className="flex items-center space-x-1.5 sm:space-x-2 px-3 sm:px-4 py-2 bg-[#202737] hover:bg-[#2b354c] border border-[#2e384e] hover:border-[#e5a93c] text-white font-semibold text-xs rounded-xl shadow-md transition"
           >
             <Plus className="w-4 h-4 text-[#e5a93c]" />
             <span>New repertoire</span>
@@ -92,7 +93,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       </header>
 
       {/* Main Content Area */}
-      <main className="max-w-6xl w-full mx-auto px-8 py-8 space-y-10 flex-1">
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 space-y-8 sm:space-y-10 flex-1">
         {/* Section: White Repertoires */}
         <div>
           <div className="flex items-center space-x-2 mb-4">

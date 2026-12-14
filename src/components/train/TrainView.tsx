@@ -274,12 +274,12 @@ export const TrainView: React.FC<TrainViewProps> = ({
   const totalTrainedCount = trainedLineIds.size;
 
   return (
-    <div className="h-screen max-h-screen w-screen overflow-hidden bg-[#0d111a] text-slate-100 flex items-center justify-center p-3 sm:p-4 lg:p-6 select-none">
+    <div className="min-h-[100dvh] lg:h-screen lg:max-h-screen w-full overflow-x-hidden overflow-y-auto lg:overflow-hidden bg-[#0d111a] text-slate-100 flex flex-col lg:flex-row items-center justify-start lg:justify-center p-2.5 sm:p-4 lg:p-6 select-none">
       {/* Main Container: Full-Height Board on Left + Single Unified Card on Right */}
-      <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-4 lg:gap-6 w-full max-w-[1550px] h-full max-h-full">
+      <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-start lg:justify-center gap-3 sm:gap-4 lg:gap-6 w-full max-w-[1550px] lg:h-full lg:max-h-full">
         {/* Left Column: Full-Height Chessboard */}
-        <div className="h-full flex-1 min-w-0 max-h-full flex items-center justify-center relative">
-          <div className="relative h-full max-h-full flex items-center justify-center">
+        <div className="w-full max-w-[min(100%,540px,calc(100dvh-120px))] lg:max-w-none lg:flex-1 lg:min-w-0 lg:h-full lg:max-h-full flex items-center justify-center relative flex-shrink-0">
+          <div className="relative w-full lg:h-full lg:max-h-full flex items-center justify-center">
             <ChessBoard
               fen={currentFen}
               orientation={isFlippedManual ? 'black' : 'white'}
@@ -289,7 +289,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               lastMove={lastMove}
               wrongSquare={wrongSquare}
               showEvalBar={false} /* Engine is disabled in training */
-              className="h-full max-h-full"
+              className="w-full lg:h-full lg:max-h-full"
             />
 
             {/* Line Finished Overlay Banner */}
@@ -362,7 +362,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
         </div>
 
         {/* Right Column: Unified Card (Top Header, Progress, Middle Interactive Area, Bottom Controls) */}
-        <div className="w-full lg:w-[440px] xl:w-[480px] h-full max-h-full flex flex-col justify-between bg-[#161c28] border border-[#263043] rounded-2xl shadow-2xl p-5 overflow-hidden flex-shrink-0">
+        <div className="w-full max-w-[540px] lg:max-w-none lg:w-[440px] xl:w-[480px] lg:h-full lg:max-h-full flex flex-col justify-between bg-[#161c28] border border-[#263043] rounded-2xl shadow-2xl p-3.5 sm:p-5 overflow-hidden flex-shrink-0">
           {/* 1. Card Top Header */}
           <div className="flex items-center justify-between pb-3 border-b border-[#242c3f]">
             {/* Left: Mode Badge & Title */}
@@ -372,7 +372,7 @@ export const TrainView: React.FC<TrainViewProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-white leading-tight">Train</div>
-                <div className="text-xs text-slate-400 font-medium truncate max-w-[210px]">
+                <div className="text-xs text-slate-400 font-medium truncate max-w-[150px] sm:max-w-[210px]">
                   Line #{currentLineIndex + 1} • {currentLine.name}
                 </div>
               </div>
